@@ -10,7 +10,7 @@ if [[ ! -e "$platform" ]]; then
 fi
 dir="$(mktemp -d)"
 mkdir -p "$dir/classes" dist
-javac -encoding UTF-8 -source 8 -target 8 -bootclasspath "$platform" -d "$dir/classes" android/Remote.java
+javac -encoding UTF-8 --release 8 -classpath "$platform" -d "$dir/classes" android/Remote.java
 jar cf "$dir/classes.jar" -C "$dir/classes" .
 "$tools/d8" --min-api 31 --lib "$platform" --output "$dir" "$dir/classes.jar"
 "$tools/aapt2" link --manifest android/AndroidManifest.xml -I "$platform" -o "$dir/raw.apk"
