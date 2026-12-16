@@ -1,0 +1,13 @@
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.mobileprovision
+.env
+*.user
+windows/*.exe
+windows/*.png
+windows/*.error
+dist/*.idsig
+.DS_Store
+windows/Luma.ico
