@@ -12,7 +12,7 @@ namespace Luma
         bool reading;
         DateTime next;
         string song;
-        public string Title="Ожидание Spotify Desktop…";
+        public string Title=Language.Get("Ожидание Spotify Desktop…");
         public bool Changed,Playing;
         public double Hue=270;
         public async void Refresh()
@@ -25,7 +25,7 @@ namespace Luma
                 var s=manager.GetSessions().Where(x=>x.SourceAppUserModelId.IndexOf("spotify",StringComparison.OrdinalIgnoreCase)>=0)
                     .OrderByDescending(x=>x.GetPlaybackInfo().PlaybackStatus==GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing)
                     .FirstOrDefault();
-                if(s==null){Playing=false;Title="Запусти трек в Spotify Desktop на этом ПК";return;}
+                if(s==null){Playing=false;Title=Language.Get("Запусти трек в Spotify Desktop на этом ПК");return;}
                 Playing=s.GetPlaybackInfo().PlaybackStatus==GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
                 var meta=await BluetoothLink.Finish(s.TryGetMediaPropertiesAsync());
                 string track=(meta.Artist+" · "+meta.Title).Trim(' ','·');
@@ -37,9 +37,9 @@ namespace Luma
                     foreach(char c in track) hash=unchecked((hash^c)*16777619);
                     Hue=hash%360;
                 }
-                Title=(Playing ? "▶  " : "Пауза  ·  ")+track;
+                Title=(Playing ? "▶  " : Language.Get("Пауза  ·  "))+track;
             }
-            catch(Exception){Playing=false;Title="Медиасессия недоступна. Попробуй «Звук Windows».";manager=null;}
+            catch(Exception){Playing=false;Title=Language.Get("Медиасессия недоступна. Попробуй «Звук Windows».");manager=null;}
             finally{reading=false;next=DateTime.UtcNow.AddMilliseconds(650);}
         }
     }

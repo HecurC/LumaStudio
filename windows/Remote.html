@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="%%lang%%"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Luma / 04</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:26px 18px 48px;background:#0b0c16;color:#f5f2ff;font:16px system-ui;max-width:560px}h1{font-size:30px;font-weight:950;letter-spacing:-1px;font-style:italic;margin:0}b{color:#bbf8d4}small{font:13px monospace;color:#cbbaff}p{color:#c6c5dc;font-size:14px;min-height:20px}section{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}button,input{font:inherit;color:inherit;background:#22263a;border:none;min-width:0;padding:13px;border-radius:12px}button:active{background:#7760af}button.sel{outline:2px solid #b7a3ff}button.on{color:#101523;background:#bbf8d4;font-weight:700}input[type=range]{width:100%;padding:0;accent-color:#c3a8ff;margin:20px 0}input[type=color]{width:100%;height:90px;padding:4px}label{display:block;margin:16px 0 0}output{float:right}#fx{grid-template-columns:repeat(3,1fr)}#fx button{padding:14px 0;font-size:14px}#fx button:nth-child(3n){color:#dacbff}#fx button:nth-child(3n+2){color:#a7efff}[hidden]{display:none}
+</style>
+<h1><b>✦</b> LUMA <small>REMOTE / 04</small></h1>
+<p id="status"></p><form id="pair"><section><input id="code" type="password" inputmode="numeric" maxlength="10" placeholder="PIN" required><button class="on" id="join">Connect</button></section></form>
+<main hidden id="remote">
+<section><button class="on" id="on">On</button><button id="off">Off</button></section>
+<input type="color" id="color" value="#9d4aff" aria-label="RGB">
+<label><span id="level"></span><output id="pct">60%</output><input type="range" id="bright" min="1" max="100" value="60"></label>
+<section id="fx"></section></main>
+<script>
+const $=id=>document.getElementById(id),ru=document.documentElement.lang==='ru',tr=(a,b)=>ru?a:b;
+let pin=location.hash.slice(1),busy=false,queue=[],timer;
+$('pair').hidden=false;
+history.replaceState(null,'','/');
+$('level').textContent=tr('Яркость','Brightness');$('on').textContent=tr('Вкл','On');$('off').textContent=tr('Выкл','Off');$('join').textContent=tr('Подключить','Connect');
+$('status').textContent=tr('Введи PIN с компьютера','Enter the PIN shown on the PC');
+async function send(action){
+ if(busy){if(queue.length&&action.startsWith('level=')&&queue[queue.length-1].startsWith('level='))queue.pop();if(queue.length<8)queue.push(action);return}
+ busy=true;
+ try{
+ const r=await fetch('/control',{method:'POST',headers:{'X-Luma':pin,'Content-Type':'text/plain'},body:action,cache:'no-store'});
+ if(!r.ok){$('remote').hidden=true;$('pair').hidden=false;queue=[];throw Error(tr('Проверь PIN и доступ на ПК','Check PIN and access on PC'))}
+ const v=await r.json();$('remote').hidden=false;$('pair').hidden=true;
+ $('status').textContent=v.online?'● ELK-BLEDOM · '+v.mode:tr('Подключи ленту на ПК','Connect the strip on the PC');
+ if(action==='hello'){$('color').value=v.color;$('bright').value=v.level;$('pct').value=v.level+'%'}
+ if(!$('fx').children.length)v.effects.forEach((name,i)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>send('fx='+i);$('fx').append(b)});
+ [...$('fx').children].forEach((b,i)=>b.className=i===v.id?'sel':'');
+ }catch(e){$('status').textContent=e.message}
+ finally{busy=false;if(queue.length)send(queue.shift())}
+}
+$('pair').onsubmit=e=>{e.preventDefault();pin=$('code').value;send('hello')};
+$('on').onclick=()=>send('on');$('off').onclick=()=>send('off');
+$('color').onchange=e=>send('rgb='+e.target.value.slice(1));
+$('bright').oninput=e=>{$('pct').value=e.target.value+'%';clearTimeout(timer);timer=setTimeout(()=>send('level='+$('bright').value),90)};
+if(pin)send('hello')
+</script></html>

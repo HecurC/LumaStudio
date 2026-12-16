@@ -16,6 +16,6 @@ foreach ($name in 'System.Runtime.InteropServices.WindowsRuntime','System.Runtim
 foreach ($name in 'PresentationCore','PresentationFramework','WindowsBase') {
     $refs += "/r:$framework\WPF\$name.dll"
 }
-& "$framework\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 @refs /resource:Panel.xaml,Panel.xaml /win32icon:Luma.ico /out:LumaStudio3.exe Bluetooth.cs Colors.cs Panel.cs Audio.cs Studio.cs Spotify.cs
+& "$framework\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 @refs /resource:Panel.xaml,Panel.xaml /win32icon:Luma.ico /out:LumaStudio4.exe Bluetooth.cs Colors.cs Panel.cs Audio.cs Studio.cs Spotify.cs Pulse.cs Live.cs Desktop.cs Remote.cs Language.cs Update.cs /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Web.Extensions.dll /resource:Remote.html,Remote.html
 if ($LASTEXITCODE) { throw 'Build failed' }
 

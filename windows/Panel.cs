@@ -81,54 +81,56 @@ namespace Luma
                 Directory.CreateDirectory(Path.GetDirectoryName(settings));
                 File.WriteAllLines(settings,palette.Concat(new[] { Code(selected),((int)Level.Value).ToString(),mainPeriod.ToString() }));
             }
-            catch (Exception ex) { Log(ex.Message); Note("Не удалось сохранить палитру на диске."); }
+            catch (Exception ex) { Log(ex.Message); Note(Language.Get("Не удалось сохранить палитру на диске.")); }
         }
 
         Panel(bool testing)
         {
             test=testing;
             using (Stream stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("Panel.xaml"))
-                window=(Window)XamlReader.Load(stream);
-            double scale=Math.Min(1,Math.Min(SystemParameters.WorkArea.Width/854,SystemParameters.WorkArea.Height/724));
-            window.Width=854*scale; window.Height=724*scale;
+                window=(Window)XamlReader.Parse(Language.Xaml(new StreamReader(stream).ReadToEnd()));
+            double scale=Math.Min(1,Math.Min(SystemParameters.WorkArea.Width/1024,SystemParameters.WorkArea.Height/762));
+            window.Width=1024*scale; window.Height=762*scale;
             LoadSettings();
             Ui<Grid>("Header").MouseLeftButtonDown+=(s,e)=>{ if(e.LeftButton==MouseButtonState.Pressed) window.DragMove(); };
             Btn("Exit").Click+=(s,e)=>window.Close();
-            Btn("Minimize").Click+=(s,e)=>window.WindowState=WindowState.Minimized;
+            Btn("Minimize").Click+=(s,e)=>Minimize();
             Btn("Connect").Click+=async (s,e)=>{
-                if (online) Disconnect("Соединение закрыто. Теперь можно подключить телефон.");
+                if(lookingBack){CancelRetry();return;}
+                if (online) {CancelRetry();Disconnect(Language.Get("Соединение закрыто. Теперь можно подключить телефон."));}
                 else await Search();
             };
             Btn("Info").Click+=(s,e)=>ShowInfo();
             Btn("Dismiss").Click+=(s,e)=>HideOverlay();
             Btn("Copy").Click+=(s,e)=>{
-                try { Clipboard.SetText(Ui<TextBox>("Details").Text); Btn("Copy").Content="Скопировано"; }
-                catch { Btn("Copy").Content="Повторить"; }
+                try { Clipboard.SetText(Ui<TextBox>("Details").Text); Btn("Copy").Content=Language.Get("Скопировано"); }
+                catch { Btn("Copy").Content=Language.Get("Повторить"); }
             };
             window.PreviewKeyDown+=(s,e)=>{
                 if(e.Key==Key.Escape) { HideOverlay(); Hex.Text="#"+Code(selected); Keyboard.ClearFocus(); }
             };
-            window.Closed+=(s,e)=>{ closed=true; timer.Stop(); StopListening(); SaveStudio(); SaveSettings(); if(link!=null) link.Dispose(); };
+            window.Closed+=(s,e)=>{ closed=true; timer.Stop(); CloseDesktop(); StopListening(); SaveStudio(); SaveSettings(); if(link!=null) link.Dispose(); };
             Btn("On").Click+=(s,e)=>SetPower(true);
             Btn("Off").Click+=(s,e)=>SetPower(false);
             Btn("Apply").Click+=(s,e)=>Apply();
             Hex.KeyDown+=(s,e)=>{ if(e.Key==Key.Enter){Apply();e.Handled=true;} };
             Level.ValueChanged+=(s,e)=>{ RefreshLabels(); Preview(selected); if (online) levelDirty=true; };
             Period.ValueChanged+=(s,e)=>SpeedChanged();
-            BuildDial();
+            InitLive();BuildDial();
             BuildButtons(); InitStudio();
             UpdatePower();
             Choose(selected);
             RefreshLabels();
-            Note("Выбери «Найти ленту». До подключения доступен предпросмотр.");
-            timer.Tick+=async (s,e)=>await Tick();
-            timer.Start();
+            Note(Language.Get("Выбери «Найти ленту». До подключения доступен предпросмотр."));
+            timer.Tick+=async (s,e)=>{await Tick(); await Background();};
+            InitDesktop();
+            if(!test)timer.Start();
         }
 
         void RefreshLabels()
         {
             Label("LevelText").Text=((int)Level.Value)+" %";
-            Label("Seconds").Text=((int)Period.Value)+" с";
+            Label("Seconds").Text=((int)Period.Value)+Language.Get(" с");
             Period.IsEnabled=page==1 || (mode>0 && mode<Custom);
             Period.Opacity=Period.IsEnabled ? 1 : 0.4;
         }
@@ -163,7 +165,7 @@ namespace Luma
                 b.Click+=(s,e)=>Choose(Parse(palette[id]));
                 b.MouseRightButtonUp+=(s,e)=>{
                     palette[id]=Code(selected); b.Background=Paint(palette[id]); b.ToolTip="#"+palette[id]; SaveSettings();
-                    Note("Цвет #"+palette[id]+" сохранён в палитре."); e.Handled=true;
+                    Note(Language.Get("Цвет #")+palette[id]+Language.Get(" сохранён в палитре.")); e.Handled=true;
                 };
                 Ui<System.Windows.Controls.Panel>("Swatches").Children.Add(b);
                 swatches.Add(b);
@@ -173,14 +175,14 @@ namespace Luma
             {
                 int id=i;
                 var contents=new StackPanel();
-                var icon=new Border{Height=10,Width=53,CornerRadius=new CornerRadius(5),HorizontalAlignment=HorizontalAlignment.Center};
+                var icon=new Border{Height=8,Width=64,CornerRadius=new CornerRadius(5),HorizontalAlignment=HorizontalAlignment.Center};
                 var bg=new LinearGradientBrush{StartPoint=new Point(0,0),EndPoint=new Point(1,0)};
                 for(int j=0;j<=24;j++) bg.GradientStops.Add(new GradientStop(Frame(id,j/24.0),j/24.0));
                 icon.Background=bg;
                 var holder=new Grid { Height=14 };
                 holder.Children.Add(icon);
                 contents.Children.Add(holder);
-                contents.Children.Add(new TextBlock{Text=names[id],HorizontalAlignment=HorizontalAlignment.Center,FontSize=12,Margin=new Thickness(0,2,0,0)});
+                contents.Children.Add(new TextBlock{Text=names[id],HorizontalAlignment=HorizontalAlignment.Center,FontSize=12,Margin=new Thickness(0,1,0,0)});
                 var b=new Button { Padding=new Thickness(0), Content=contents, Margin=new Thickness(4,3,4,3) };
                 b.Click+=(s,e)=>SetMode(id);
                 Ui<System.Windows.Controls.Panel>("Modes").Children.Add(b); modes.Add(b);
@@ -189,11 +191,12 @@ namespace Luma
         void SetMode(int value)
         {
             if(value!=Music) StopListening();
+            generation++;offset=0;
             mode=value;
             cycle.Restart();
             for(int i=0;i<modes.Count;i++)
             {
-                modes[i].Background=Paint(mode==i ? "3F3159":"292931");
+                modes[i].Background=Paint(mode==i ? "3F3159":"202339");
                 modes[i].BorderBrush=mode==i ? Paint("BA93FF"):Brushes.Transparent;
             }
             RefreshLabels();
@@ -202,9 +205,9 @@ namespace Luma
             if(online)
             {
                 colorDirty=true;
-                if(power==false) Note("Лента выключена. Нажми «Вкл», чтобы применить цвет.");
-                else if(mode!=0) Note("Эффект работает, пока Luma открыта. «Цвет» остановит эффект.");
-                else Note("Управление цветом активно.");
+                if(power==false) Note(Language.Get("Лента выключена. Нажми «Вкл», чтобы применить цвет."));
+                else if(mode!=0) Note(Language.Get("Эффект работает, пока Luma открыта. «Цвет» остановит эффект."));
+                else Note(Language.Get("Управление цветом активно."));
             }
         }
         void Preview(Color c)
@@ -226,10 +229,10 @@ namespace Luma
             Canvas.SetLeft(marker,143.5+141*sat*Math.Cos(angle));
             Canvas.SetTop(marker,143.5+141*sat*Math.Sin(angle));
             marker.Fill=new SolidColorBrush(color);
-            if(page==1 || (page==2 && mode==Music))
+            if(page==1 || (page==2 && mode==Music) || (page==3 && mode==DisplayMode))
             {
                 if(mode==0) Preview(selected);
-                if(page==1) Note("Новый цвет #"+Code(selected)+". Нажми «Заменить» или «+ Цвет».");
+                if(page==1) Note(Language.Get("Новый цвет #")+Code(selected)+Language.Get(". Нажми «Заменить» или «+ Цвет»."));
                 return;
             }
             SetMode(0);
@@ -238,27 +241,27 @@ namespace Luma
         {
             string code=Hex.Text.Trim();
             if(code.StartsWith("#")) code=code.Substring(1);
-            if(!Valid(code)) { Note("Нужны 6 цифр HEX, например #AA22FF."); return; }
+            if(!Valid(code)) { Note(Language.Get("Нужны 6 цифр HEX, например #AA22FF.")); return; }
             Choose(Parse(code));
             Keyboard.ClearFocus();
-            if(!online && page==0) Note("Цвет выбран. Подключи ленту и нажми «Задать» ещё раз.");
+            if(!online && page==0) Note(Language.Get("Цвет выбран. Подключи ленту и нажми «Задать» ещё раз."));
         }
         void UpdatePower()
         {
             Btn("On").IsEnabled=Btn("Off").IsEnabled=online;
-            Btn("On").Background=Paint(power==true ? "4D3971":"292931");
-            Btn("Off").Background=Paint(power==false ? "4D3971":"292931");
+            Btn("On").Background=Paint(power==true ? "4D3971":"202339");
+            Btn("Off").Background=Paint(power==false ? "4D3971":"202339");
             Btn("On").BorderBrush=power==true ? Paint("BB97FF"):Brushes.Transparent;
             Btn("Off").BorderBrush=power==false ? Paint("BB97FF"):Brushes.Transparent;
         }
         void SetPower(bool on)
         {
             if(!online) return;
-            if(!on && mode==Music) SetMode(0);
+            if(!on && (mode==Music || mode==DisplayMode)) SetMode(0);
             pendingPower=power=on;
             levelDirty=colorDirty=on;
             UpdatePower();
-            Note(on ? "Включаю ленту с выбранным цветом и яркостью." : "Отправляю команду выключения.");
+            Note(on ? Language.Get("Включаю ленту с выбранным цветом и яркостью.") : Language.Get("Отправляю команду выключения."));
         }
 
         // One write at a time. Fast mouse movements replace stale frames.
@@ -272,7 +275,7 @@ namespace Luma
             if(pendingPower.HasValue)
             {
                 data=Protocol.Power(pendingPower.Value);
-                powerNote=pendingPower.Value ? "Команда включения отправлена." : "Команда выключения отправлена.";
+                powerNote=pendingPower.Value ? Language.Get("Команда включения отправлена.") : Language.Get("Команда выключения отправлена.");
                 pendingPower=null;
             }
             else if(power==false) return;
@@ -289,7 +292,7 @@ namespace Luma
             }
             catch(Exception ex)
             {
-                if(current==link) { Log(Error(ex)); Disconnect("Ошибка отправки. Повтори поиск или открой диагностику."); }
+                if(current==link) { Log(Error(ex)); Disconnect(Language.Get("Ошибка отправки. Повтори поиск или открой диагностику.")); }
             }
             finally { writing=false; }
         }
@@ -299,31 +302,34 @@ namespace Luma
         }
         void Disconnect(string message)
         {
+            if(online && autoRetry && !manual && lastAddress!=0)retryCount=1;
             var previous=link;
             link=null; online=false; pendingPower=power=null; colorDirty=levelDirty=false;
             if(previous!=null) previous.Dispose();
-            State("Не подключено","89899A"); Btn("Connect").Content="Найти ленту";
+            State(Language.Get("Не подключено"),"89899A"); Btn("Connect").Content=Language.Get("Найти ленту");
             Btn("Connect").IsEnabled=true;
             UpdatePower(); SetMode(0);
             Log(message); Note(message);
+            if(retryCount>0 && !manual)ScheduleRetry();
         }
         async Task Search()
         {
+            manual=false;retryCount=0;
             Btn("Connect").IsEnabled=false;
-            State("Поиск…","FFCE82");
-            Note("Ищу ELK-BLEDOM. На время подключения отключи Bluetooth на телефоне.");
-            Log("Начат поиск BLE.");
+            State(Language.Get("Поиск…"),"FFCE82");
+            Note(Language.Get("Ищу ELK-BLEDOM. На время подключения отключи Bluetooth на телефоне."));
+            Log(Language.Get("Начат поиск BLE."));
             try
             {
                 var strips=await BluetoothLink.Scan(5200);
                 if(closed) return;
-                foreach(var item in strips) Log("Найдена "+item);
-                if(strips.Length==0) Disconnect("Лента не найдена. Проверь питание и отключи Bluetooth на телефоне.");
+                foreach(var item in strips) Log(Language.Get("Найдена ")+item);
+                if(strips.Length==0) Disconnect(Language.Get("Лента не найдена. Проверь питание и отключи Bluetooth на телефоне."));
                 else if(strips.Length==1) await ConnectTo(strips[0]);
                 else
                 {
-                    Disconnect("Найдено несколько лент. Выбери свою.");
-                    Label("Heading").Text="Выбери ленту";
+                    Disconnect(Language.Get("Найдено несколько лент. Выбери свою."));
+                    Label("Heading").Text=Language.Get("Выбери ленту");
                     Ui<StackPanel>("Devices").Children.Clear();
                     foreach(var item in strips)
                     {
@@ -332,7 +338,7 @@ namespace Luma
                         b.Click+=async (s,e)=>{ HideOverlay(); await ConnectTo(strip); };
                         Ui<StackPanel>("Devices").Children.Add(b);
                     }
-                    Ui<TextBox>("Details").Text="Показаны последние 4 символа адреса и уровень сигнала.";
+                    Ui<TextBox>("Details").Text=Language.Get("Показаны последние 4 символа адреса и уровень сигнала.");
                     Btn("Copy").Visibility=Visibility.Collapsed;
                     Ui<Grid>("Overlay").Visibility=Visibility.Visible;
                 }
@@ -341,40 +347,42 @@ namespace Luma
         }
         async Task ConnectTo(Strip strip)
         {
+            manual=false;
             Btn("Connect").IsEnabled=false;
-            State("Подключение…","FFCE82");
-            Note("Найдена "+strip+". Проверяю канал управления…");
+            State(Language.Get("Подключение…"),"FFCE82");
+            Note(Language.Get("Найдена ")+strip+Language.Get(". Проверяю канал управления…"));
             var current=new BluetoothLink();
             link=current;
             current.Lost+=()=>window.Dispatcher.BeginInvoke(new Action(()=>{
-                if(!closed && link==current && online) Disconnect("Лента отключилась. Повтори поиск.");
+                if(!closed && link==current && online) Disconnect(Language.Get("Лента отключилась. Повтори поиск."));
             }));
             try
             {
                 await current.Open(strip);
                 if(closed || link!=current) return;
-                Log("Канал открыт: "+current.Profile);
+                Log(Language.Get("Канал открыт: ")+current.Profile);
+                lastAddress=strip.Address;retryCount=0;lookingBack=false;SaveOptions();
                 SetMode(0); online=true; UpdatePower();
-                State("Подключено","62EAB0");
-                Btn("Connect").Content="Отключиться"; Btn("Connect").IsEnabled=true;
-                Note("Связь установлена. Выбери цвет или нажми «Вкл» для применения всех настроек.");
+                State(Language.Get("Подключено"),"62EAB0");
+                Btn("Connect").Content=Language.Get("Отключиться"); Btn("Connect").IsEnabled=true;
+                Note(Language.Get("Связь установлена. Выбери цвет или нажми «Вкл» для применения всех настроек."));
             }
             catch(Exception ex)
             {
                 Log(Error(ex));
                 Disconnect(ex is FileNotFoundException || ex is UnauthorizedAccessException ?
-                    "Windows не открыла устройство. Запусти Luma из Проводника и повтори поиск." : ex.Message);
+                    Language.Get("Windows не открыла устройство. Запусти Luma из Проводника и повтори поиск.") : ex.Message);
             }
         }
         void ShowInfo()
         {
-            Label("Heading").Text="Подключение и диагностика";
+            Label("Heading").Text=Language.Get("Подключение и диагностика");
             Ui<StackPanel>("Devices").Children.Clear();
-            Ui<TextBox>("Details").Text="Luma Studio 3.0   /   ELK-BLEDOM   /   Bluetooth LE\n\n"+
-                "1. Проверь питание ленты и Bluetooth в Windows.\n2. Отключи Bluetooth на телефоне.\n3. Нажми «Найти ленту». Сопряжение в настройках не требуется.\n\n"+
-                "Пульт показывает выбранные настройки. Лента не подтверждает фактический цвет. Для возврата к телефону нажми «Отключиться».\n\n"+
+            Ui<TextBox>("Details").Text="Luma Studio 4.0   /   ELK-BLEDOM   /   Bluetooth LE\n\n"+
+                Language.Get("1. Проверь питание ленты и Bluetooth в Windows.\n2. Отключи Bluetooth на телефоне.\n3. Нажми «Найти ленту». Сопряжение в настройках не требуется.\n\n")+
+                Language.Get("Пульт показывает выбранные настройки. Лента не подтверждает фактический цвет. Для возврата к телефону нажми «Отключиться».\n\n")+
                 string.Join("\n",log);
-            Btn("Copy").Visibility=Visibility.Visible; Btn("Copy").Content="Копировать";
+            Btn("Copy").Visibility=Visibility.Visible; Btn("Copy").Content=Language.Get("Копировать");
             Ui<Grid>("Overlay").Visibility=Visibility.Visible;
         }
         void HideOverlay() { Ui<Grid>("Overlay").Visibility=Visibility.Collapsed; }
@@ -382,7 +390,8 @@ namespace Luma
         [STAThread]
         public static int Main(string[] args)
         {
-            bool testing=args.Length==1 && args[0]=="--self-test";
+            bool testing=args.Contains("--self-test");
+            Language.English=testing ? args.Contains("--en") : Language.Load();
             try
             {
                 var app=new Application();
@@ -434,15 +443,16 @@ namespace Luma
             SetPower(false); Tick().GetAwaiter().GetResult(); int count=log.Count;
             Choose(Parse("9D4AFF")); Tick().GetAwaiter().GetResult(); Assert(count==log.Count);
             Disconnect("Test complete");
-            Note("Выбери «Найти ленту». До подключения доступен предпросмотр.");
+            Note(Language.Get("Выбери «Найти ленту». До подключения доступен предпросмотр."));
             TestStudio();
             Snapshot(output);
+            File.WriteAllText("self-test.log","PASS | "+(Language.English?"en":"ru")+" | 30 modes, temporal weights, 8 audio maps, 90/120/145 BPM, color sampling, GATT frames, loopback HTTP and PIN, update manifest, WPF");
         }
         void Snapshot(string output)
         {
             var root=(FrameworkElement)window.Content;
-            root.Measure(new Size(854,724)); root.Arrange(new Rect(0,0,854,724)); root.UpdateLayout();
-            var image=new RenderTargetBitmap(854,724,96,96,PixelFormats.Pbgra32);
+            root.Measure(new Size(1024,762)); root.Arrange(new Rect(0,0,1024,762)); root.UpdateLayout();
+            var image=new RenderTargetBitmap(1024,762,96,96,PixelFormats.Pbgra32);
             image.Render(root);
             var png=new PngBitmapEncoder();
             png.Frames.Add(BitmapFrame.Create(image));

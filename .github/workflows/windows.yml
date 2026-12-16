@@ -19,20 +19,29 @@ jobs:
         working-directory: windows
         run: |
           ./build.ps1
-          $app = Start-Process -FilePath .\LumaStudio3.exe -ArgumentList '--self-test' -WindowStyle Hidden -PassThru -Wait
+          $check = Start-Process -FilePath .\LumaStudio4.exe -ArgumentList '--self-test --en' -WindowStyle Hidden -PassThru -Wait
+          if ($check.ExitCode -ne 0) { Get-Content Luma-test.error; throw 'English UI tests failed' }
+          Copy-Item Luma-test.png Studio-en.png
+          $app = Start-Process -FilePath .\LumaStudio4.exe -ArgumentList '--self-test' -WindowStyle Hidden -PassThru -Wait
           if ($app.ExitCode -ne 0) {
             Get-Content Luma-test.error
             throw 'Self-test failed'
           }
-          Get-FileHash LumaStudio3.exe
+          Get-Content self-test.log
+          $hash = (Get-FileHash LumaStudio4.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          $version = [Reflection.AssemblyName]::GetAssemblyName((Resolve-Path .\LumaStudio4.exe).Path).Version.ToString(3)
+          "$version studio-4.$env:GITHUB_RUN_NUMBER $hash" | Set-Content -Encoding ascii Luma-version.txt
       - uses: actions/upload-artifact@v4
         with:
           name: desktop
           path: |
-            windows/LumaStudio3.exe
+            windows/LumaStudio4.exe
             windows/Luma-test.png
             windows/Studio-audio.png
             windows/Studio-custom.png
+            windows/Studio-en.png
+            windows/Studio-screen.png
+            windows/Luma-version.txt
           if-no-files-found: error
   publish:
     runs-on: ubuntu-latest
@@ -53,4 +62,17 @@ jobs:
           echo 'df7f85564292fa174c41877cb1e8bc63f7f28e2c4182f8bb4248cccc80bbb6de  Luma-test.apk' | sha256sum -c
           echo '36693e8a7de5fa8f14db6fc091aad2fc8cddd475524976b4bf2209b286c3fa06  Luma-unsigned.ipa' | sha256sum -c
           sha256sum *.exe *.apk *.ipa > SHA256SUMS
-          gh release create "studio-3.$GITHUB_RUN_NUMBER" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Luma Studio 3.0 · Windows, Android, iOS" --notes "Windows x64 with Spotify Desktop sync, custom scenes and 2021 mode. Mobile remotes from mobile-2. Test-signed APK for Android 12+. Unsigned IPA requires personal signing for iOS 15+." *.exe *.png *.ipa *.apk SHA256SUMS
+          version=$(cut -d' ' -f1 Luma-version.txt)
+          gh release create "studio-4.$GITHUB_RUN_NUMBER" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Luma Studio $version · Windows" --notes "Windows x64. Y2K interface, RU/EN, 30 lighting modes, Ambilight, tempo detection, timeline, authenticated LAN remote, tray controls, reconnection and opt-in updates. Android and iOS are unchanged mobile-2 remotes. Test-signed APK. Unsigned IPA needs signing." *.exe *.png *.ipa *.apk Luma-version.txt SHA256SUMS
+      - name: Verify published Windows assets and update metadata
+        run: |
+          set -euo pipefail
+          base="https://github.com/$GITHUB_REPOSITORY/releases/download/studio-4.$GITHUB_RUN_NUMBER"
+          curl -fsSL --retry 5 --retry-all-errors --max-time 30 "$base/Luma-version.txt" -o manifest.download
+          curl -fsSL --retry 5 --retry-all-errors --max-time 30 "$base/LumaStudio4.exe" -o setup.download
+          cmp Luma-version.txt manifest.download
+          cmp LumaStudio4.exe setup.download
+          read -r version tag digest < <(tr -d '\r' < manifest.download)
+          test "$tag" = "studio-4.$GITHUB_RUN_NUMBER"
+          echo "$digest  setup.download" | sha256sum -c
+          echo "Verified Luma Studio $version at $base"

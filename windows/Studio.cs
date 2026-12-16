@@ -13,10 +13,10 @@ namespace Luma
 {
     internal sealed partial class Panel
     {
-        const int Custom=16, Music=17;
+        const int Custom=30, Music=31;
         readonly Color[] nostalgia={Parse("4700FF"),Parse("FD109E"),Parse("7712FF"),Parse("00CFFF"),Parse("7114FF"),Parse("FF2076")};
-        readonly string[] effects={"Цвет","Радуга","Аврора","Дыхание","Закат","Океан","Неон","Пламя","Сакура","Север","Пульс","Кислота","2021","Вишня","VHS","Рассвет"};
-        readonly string[] soundNames={"Спектр","Бас","Пульс","Голос","Неон","Палитра"};
+        readonly string[] effects={Language.Get("Цвет"),Language.Get("Радуга"),Language.Get("Аврора"),Language.Get("Дыхание"),Language.Get("Закат"),Language.Get("Океан"),Language.Get("Неон"),Language.Get("Пламя"),Language.Get("Сакура"),Language.Get("Север"),Language.Get("Пульс"),Language.Get("Кислота"),"2021",Language.Get("Вишня"),"VHS",Language.Get("Рассвет"),"2020","Vice City","Silent Hill","Tokyo Night",Language.Get("Хрущёвка"),"PS3","Hyperpop","Liminal Space","Aquarium",Language.Get("Гроза"),"Cyberpunk",Language.Get("Янтарь"),Language.Get("Звёзды"),Language.Get("Сумерки")};
+        readonly string[] soundNames={Language.Get("Спектр"),Language.Get("Бас"),Language.Get("Пульс"),Language.Get("Голос"),Language.Get("Неон"),Language.Get("Палитра"),Language.Get("Бит"),Language.Get("По долям")};
         readonly List<Color>[] scenes = {
             new List<Color>{Parse("5F00FF"),Parse("FF1376"),Parse("00CCFF")},
             new List<Color>{Parse("FF480A"),Parse("FFCA62"),Parse("BC3764"),Parse("341184")},
@@ -35,7 +35,7 @@ namespace Luma
         Audio audio;
         double bass,mid,high,volume,drift;
         List<Color> Timeline { get { return scenes[slot]; } }
-        string StudioFile {get { return Path.Combine(Path.GetDirectoryName(settings),"studio-v2.txt"); } }
+        string StudioFile {get { return Path.Combine(Path.GetDirectoryName(settings),"studio-v4.txt"); } }
         static Color Mix(Color a, Color b, double t)
         {
             t=Math.Max(0,Math.Min(1,t));
@@ -70,14 +70,15 @@ namespace Luma
                 case 13:return Colors.Hsv(340+24*w,0.99,0.25+0.75*w);
                 case 14:return Colors.Hsv(265+60*Math.Sin(a)+5*Math.Cos(13*a),0.67,0.83+0.09*Math.Cos(4*a));
                 case 15:return Colors.Hsv(10+39*w,0.89-0.58*w,0.12+0.88*w);
-                case Custom:return TrackColor(Timeline,t,blends[slot]);
+                case Custom:return Track(t);
+                case DisplayMode:return ambience;
                 case Music:return MusicColor();
-                default:return Colors.Effect(id,selected,t);
+                default:return id>=16 ? Extra(id,t) : Colors.Effect(id,selected,t);
             }
         }
         static void Highlight(Button b,bool active)
         {
-            b.Background=Paint(active ? "3F3159":"292931");
+            b.Background=Paint(active ? "382F6C":"202339");
             b.BorderBrush=active ? Paint("BA93FF"):Brushes.Transparent;
         }
         static void Mark(List<Button> list,int current)
@@ -98,14 +99,18 @@ namespace Luma
         {
             mainPeriod=(int)Period.Value;
             ReadStudio();
-            tabs.AddRange(new[]{Btn("EffectsTab"),Btn("StudioTab"),Btn("SoundTab")});
+            for(int i=0;i<3;i++) if(weights[i].Count!=scenes[i].Count)
+            {
+                weights[i].Clear();weights[i].AddRange(Enumerable.Repeat(6,scenes[i].Count));
+            }
+            tabs.AddRange(new[]{Btn("EffectsTab"),Btn("StudioTab"),Btn("SoundTab"),Btn("ScreenTab")});
             for(int i=0;i<tabs.Count;i++){int id=i; tabs[i].Click+=(s,e)=>Tab(id);}
-            Group("Slots",new[]{"Сцена 1","Сцена 2","Сцена 3"},slots,id=>{
-                slot=id;cursor=0; SetSpeed(); Rebuild();if(mode==Custom) cycle.Restart();
+            Group("Slots",new[]{Language.Get("Сцена 1"),Language.Get("Сцена 2"),Language.Get("Сцена 3")},slots,id=>{
+                slot=id;cursor=0;offset=0; SetSpeed(); Rebuild();if(mode==Custom) cycle.Restart();
             });
-            Group("Transitions",new[]{"Плавно","Линейно","Ступени"},transitions,id=>{blends[slot]=id; Rebuild();});
-            Btn("Add").Click+=(s,e)=>{if(Timeline.Count<10){Timeline.Insert(++cursor,selected); Rebuild();}};
-            Btn("Remove").Click+=(s,e)=>{if(Timeline.Count>2){Timeline.RemoveAt(cursor);cursor=Math.Min(cursor,Timeline.Count-1);Rebuild();}};
+            Group("Transitions",new[]{Language.Get("Плавно"),Language.Get("Линейно"),Language.Get("Ступени")},transitions,id=>{blends[slot]=id; Rebuild();});
+            Btn("Add").Click+=(s,e)=>{if(Timeline.Count<10){Timeline.Insert(++cursor,selected);Weights.Insert(cursor,6); Rebuild();}};
+            Btn("Remove").Click+=(s,e)=>{if(Timeline.Count>2){Timeline.RemoveAt(cursor);Weights.RemoveAt(cursor);cursor=Math.Min(cursor,Timeline.Count-1);Rebuild();}};
             Btn("Replace").Click+=(s,e)=>{Timeline[cursor]=selected;Rebuild();};
             Btn("Earlier").Click+=(s,e)=>MoveFrame(-1);
             Btn("Later").Click+=(s,e)=>MoveFrame(1);
@@ -124,22 +129,24 @@ namespace Luma
                 var bar=new Rectangle{Fill=new SolidColorBrush(Colors.Hsv(176+i*6,0.68,1)),Height=2,RadiusX=3,RadiusY=3,Margin=new Thickness(2,0,2,0),VerticalAlignment=VerticalAlignment.Bottom};
                 bars.Add(bar); Ui<System.Windows.Controls.Panel>("Meter").Children.Add(bar);
             }
-            string[] tips={"Красный — бас, зелёный — середина, синий — верх","Яркость выбранного цвета следует за басом","Яркость следует за громкостью","Средние частоты управляют оттенком","Громкость меняет скорость перелива","Цвета выбранной сцены в такт звуку"};
+            string[] tips={Language.Get("Красный — бас, зелёный — середина, синий — верх"),Language.Get("Яркость выбранного цвета следует за басом"),Language.Get("Яркость следует за громкостью"),Language.Get("Средние частоты управляют оттенком"),Language.Get("Громкость меняет скорость перелива"),Language.Get("Цвета выбранной сцены в такт звуку"),Language.Get("Акцент на атаках"),Language.Get("Следующий цвет сцены на каждом ударе")};
             for(int i=0;i<sounds.Count;i++)sounds[i].ToolTip=tips[i];
             Source(false); Tab(0); Rebuild();
         }
         void Tab(int id)
         {
             if(page==2 && id!=2 && mode==Music) SetMode(0);
+            if(page==3 && id!=3 && mode==DisplayMode) SetMode(0);
             page=id;Mark(tabs,id);
-            string[] panes={"EffectsPane","StudioPane","SoundPane"};
-            for(int i=0;i<3;i++) Ui<StackPanel>(panes[i]).Visibility=i==id ? Visibility.Visible : Visibility.Collapsed;
-            Ui<Grid>("Speed").Visibility=id==2 ? Visibility.Collapsed : Visibility.Visible;
+            string[] panes={"EffectsPane","StudioPane","SoundPane","ScreenPane"};
+            for(int i=0;i<4;i++) Ui<StackPanel>(panes[i]).Visibility=i==id ? Visibility.Visible : Visibility.Collapsed;
+            Ui<Grid>("Speed").Visibility=id>=2 ? Visibility.Collapsed : Visibility.Visible;
             Label("Privacy").Visibility=id==2 ? Visibility.Visible : Visibility.Collapsed;
             SetSpeed();
-            if(id==1) Note("Три сцены сохраняются автоматически. Выбери кадр и цвет слева.");
-            else if(id==2) Note("Выбери источник звука и нажми «Синхронизировать». Для остановки нажми ещё раз.");
-            else Note(online ? "Выбери эффект или цвет." : "Сейчас доступен предпросмотр. Для управления подключи ленту.");
+            if(id==3)Note(T("Захват включается вручную. Кадры не сохраняются.","Start capture manually. No frames are saved."));
+            else if(id==1) Note(Language.Get("Три сцены сохраняются автоматически. Выбери кадр и цвет слева."));
+            else if(id==2) Note(Language.Get("Выбери источник звука и нажми «Синхронизировать». Для остановки нажми ещё раз."));
+            else Note(online ? Language.Get("Выбери эффект или цвет.") : Language.Get("Сейчас доступен предпросмотр. Для управления подключи ленту."));
         }
         void SetSpeed()
         {
@@ -150,13 +157,14 @@ namespace Luma
         void SpeedChanged()
         {
             if(changing) return;
-            if(page==1) { lengths[slot]=(int)Period.Value; SaveStudio(); } else mainPeriod=(int)Period.Value;
+            if(page==1) { lengths[slot]=(int)Period.Value; DrawTrack(); SaveStudio(); } else mainPeriod=(int)Period.Value;
             RefreshLabels();cycle.Restart();
         }
         void MoveFrame(int delta)
         {
             int dest=cursor+delta;
             if(dest<0 || dest>=Timeline.Count) return;
+            int weight=Weights[cursor];Weights[cursor]=Weights[dest];Weights[dest]=weight;
             Color tmp=Timeline[dest];Timeline[dest]=Timeline[cursor];Timeline[cursor]=tmp;cursor=dest;Rebuild();
         }
         void Rebuild()
@@ -178,7 +186,7 @@ namespace Luma
             Label("Count").Text=(cursor+1)+" / "+Timeline.Count+"    #"+Code(Timeline[cursor]);
             Btn("Earlier").IsEnabled=cursor>0;Btn("Later").IsEnabled=cursor<Timeline.Count-1;
             Btn("Add").IsEnabled=Timeline.Count<10;Btn("Remove").IsEnabled=Timeline.Count>2;
-            Ramp("Sequence",Custom);
+            DrawTrack();
             if(mode==Custom) Ramp("Ramp",Custom);
             SaveStudio();
         }
@@ -189,8 +197,8 @@ namespace Luma
             {
                 for(int i=0;i<Timeline.Count;i++)
                 {
-                    brush.GradientStops.Add(new GradientStop(Timeline[i],(double)i/Timeline.Count));
-                    brush.GradientStops.Add(new GradientStop(Timeline[i],(double)(i+1)/Timeline.Count));
+                    brush.GradientStops.Add(new GradientStop(Timeline[i],(double)Weights.Take(i).Sum()/Weights.Sum()));
+                    brush.GradientStops.Add(new GradientStop(Timeline[i],(double)Weights.Take(i+1).Sum()/Weights.Sum()));
                 }
             }
             else for(int i=0;i<=64;i++) brush.GradientStops.Add(new GradientStop(Frame(id,i/64.0),i/64.0));
@@ -198,13 +206,15 @@ namespace Luma
         }
         void VisualState()
         {
-            Btn("Play").Content=mode==Custom ? "■   Остановить" : "▶   Запустить";
-            Btn("Listen").Content=mode==Music ? "■   Остановить" : "▶   Синхронизировать";
+            Btn("Capture").Content=mode==DisplayMode ? T("■   Остановить","■   Stop") : T("Запустить Ambilight","Start Ambilight");
+            Btn("Play").Content=mode==Custom ? Language.Get("■   Остановить") : Language.Get("▶   Запустить");
+            Btn("Listen").Content=mode==Music ? Language.Get("■   Остановить") : Language.Get("▶   Синхронизировать");
             Btn("Listen").Background=Paint(mode==Music ? "FF9CB4":"C7A7FF");
-            Label("Running").Text=mode<Custom ? effects[mode] : mode==Custom ? "Моя анимация" : "Звук";
+            Label("Running").Text=mode==DisplayMode ? "Ambilight" : mode<Custom ? effects[mode] : mode==Custom ? Language.Get("Моя анимация") : Language.Get("Звук");
+            Label("Now").Text=Label("Running").Text;
             Ui<Border>("Needle").Visibility=mode>0 ? Visibility.Visible : Visibility.Hidden;
             Ui<Border>("Position").Visibility=mode==Custom ? Visibility.Visible : Visibility.Hidden;
-            if(mode!=Music) Ramp("Ramp",mode);
+            if(mode<=Custom) Ramp("Ramp",mode);
         }
         void SaveStudio()
         {
@@ -214,19 +224,21 @@ namespace Luma
                 Directory.CreateDirectory(Path.GetDirectoryName(settings));
                 var lines=new List<string>{sound+" "+(int)Ui<Slider>("Gain").Value};
                 for(int i=0;i<3;i++) lines.Add(lengths[i]+" "+blends[i]+" "+string.Join(" ",scenes[i].Select(Code)));
+                foreach(var list in weights)lines.Add(string.Join(" ",list));
                 File.WriteAllLines(StudioFile,lines);
             }
-            catch(Exception ex){Log(ex.Message);Note("Не удалось сохранить анимации.");}
+            catch(Exception ex){Log(ex.Message);Note(Language.Get("Не удалось сохранить анимации."));}
         }
         void ReadStudio()
         {
-            if(test || !File.Exists(StudioFile)) return;
+            string file=File.Exists(StudioFile)?StudioFile:Path.Combine(Path.GetDirectoryName(settings),"studio-v2.txt");
+            if(test || !File.Exists(file))return;
             try
             {
-                string[] rows=File.ReadAllLines(StudioFile);
-                if(rows.Length!=4)return;
+                string[] rows=File.ReadAllLines(file);
+                if(rows.Length!=4 && rows.Length!=7)return;
                 string[] settingsRow=rows[0].Split(' ');
-                sound=Math.Max(0,Math.Min(5,int.Parse(settingsRow[0])));
+                sound=Math.Max(0,Math.Min(7,int.Parse(settingsRow[0])));
                 Ui<Slider>("Gain").Value=Math.Max(0,Math.Min(100,int.Parse(settingsRow[1])));
                 for(int i=0;i<3;i++)
                 {
@@ -235,6 +247,7 @@ namespace Luma
                     lengths[i]=Math.Max(4,Math.Min(60,int.Parse(row[0])));
                     blends[i]=Math.Max(0,Math.Min(2,int.Parse(row[1])));
                     scenes[i]=row.Skip(2).Select(Parse).ToList();
+                    if(rows.Length==7)weights[i]=rows[i+4].Split(' ').Select(n=>Math.Max(1,Math.Min(24,int.Parse(n)))).ToList();
                 }
             }
             catch(Exception e){Log(e.Message);}
@@ -245,16 +258,16 @@ namespace Luma
             if(audio!=null) SetMode(0);
             mic=useMic; spotify=useSpotify;source=null;
             Highlight(Btn("Spotify"),spotify);
-            Label("Privacy").Text=spotify ? "Spotify Desktop  ·  выбери его выход Windows" : "Локальный анализ звука без записи в файл";
+            Label("Privacy").Text=spotify ? Language.Get("Spotify Desktop  ·  выбери его выход Windows") : Language.Get("Локальный анализ звука без записи в файл");
             Highlight(Btn("Desktop"),!mic && !spotify); Highlight(Btn("Mic"),mic);
-            Label("DeviceName").Text="⌄   "+(mic ? "Вход Windows по умолчанию":"Выход Windows по умолчанию");
+            Label("DeviceName").Text="⌄   "+(mic ? Language.Get("Вход Windows по умолчанию"):Language.Get("Выход Windows по умолчанию"));
         }
         void SelectDevice()
         {
             if(audio!=null) SetMode(0);
-            Label("Heading").Text=mic ? "Вход микрофона":"Устройство воспроизведения";
+            Label("Heading").Text=mic ? Language.Get("Вход микрофона"):Language.Get("Устройство воспроизведения");
             var items=Ui<StackPanel>("Devices"); items.Children.Clear();
-            var options=new List<Endpoint>{new Endpoint{Name="По умолчанию"}};
+            var options=new List<Endpoint>{new Endpoint{Name=Language.Get("По умолчанию")}};
             try {options.AddRange(Audio.Devices(mic));}catch(Exception e){Log(Error(e));}
             foreach(var ep in options)
             {
@@ -263,27 +276,27 @@ namespace Luma
                 b.Click+=(s,e)=>{source=pick;Label("DeviceName").Text="⌄   "+pick.Name;HideOverlay();};
                 items.Children.Add(b);
             }
-            Ui<TextBox>("Details").Text="После выбора устройства запусти синхронизацию.";
+            Ui<TextBox>("Details").Text=Language.Get("После выбора устройства запусти синхронизацию.");
             Btn("Copy").Visibility=Visibility.Collapsed;
             Ui<Grid>("Overlay").Visibility=Visibility.Visible;
         }
         void Listen()
         {
-            if(audio!=null){SetMode(0);Note("Синхронизация выключена.");return;}
-            if(online && power==false){Note("Сначала включи ленту.");return;}
+            if(audio!=null){SetMode(0);Note(Language.Get("Синхронизация выключена."));return;}
+            if(online && power==false){Note(Language.Get("Сначала включи ленту."));return;}
             audio=new Audio(mic,source==null ? null : source.Id);
             if(spotify) session=new SpotifySession();
-            SetMode(Music);Note(spotify ? "Spotify Desktop задаёт трек и паузу. Анализируется весь выбранный аудиовыход." : (mic ? "Включён микрофон." : "Выбран звук Windows.")+" При выходе из вкладки анализ остановится.");
+            SetMode(Music);Note(spotify ? Language.Get("Spotify Desktop задаёт трек и паузу. Анализируется весь выбранный аудиовыход.") : (mic ? Language.Get("Включён микрофон.") : Language.Get("Выбран звук Windows."))+Language.Get(" При выходе из вкладки анализ остановится."));
         }
         void StopListening()
         {
             if(audio==null)return;
             audio.Dispose(); audio=null;session=null;
-            Label("Privacy").Text=spotify ? "Spotify Desktop  ·  выбери его выход Windows" : "Локальный анализ звука без записи в файл";
-            bass=mid=high=volume=drift=0;
+            Label("Privacy").Text=spotify ? Language.Get("Spotify Desktop  ·  выбери его выход Windows") : Language.Get("Локальный анализ звука без записи в файл");
+            bpm=0;beat=beatHue=bass=mid=high=volume=drift=0;
             for(int i=0;i<bars.Count;i++){heights[i]=0;bars[i].Height=2;}
             Ring(false);
-            Label("AudioStatus").Text="Синхронизация выключена";
+            Label("AudioStatus").Text=Language.Get("Синхронизация выключена");
         }
         static double Smooth(double previous,double incoming)
         {
@@ -294,6 +307,9 @@ namespace Luma
             double gain=5*Math.Pow(10,(Ui<Slider>("Gain").Value-50)/45);
             double floor=mic ? 0.003 : 0.0002;
             if(signal==null || Stopwatch.GetTimestamp()-signal.Time>Stopwatch.Frequency/5 || signal.Rms<floor) signal=new Signal();
+            if(signal.Hit){beat=1;beatHue=signal.BeatIndex;}
+            else beat*=0.56;
+            bpm=signal.Bpm;
             bass=Smooth(bass,signal.Bass*gain*1.65);
             mid=Smooth(mid,signal.Mid*gain*1.8);
             high=Smooth(high,signal.High*gain*3.2);
@@ -330,7 +346,9 @@ namespace Luma
                 case 2:return Mix(dark,selected,0.05+0.95*volume);
                 case 3:return Colors.Hsv(184+130*mid,0.75,0.06+0.94*mid);
                 case 4:return Colors.Hsv((session==null ? 270 : session.Hue)+360*drift,0.95,0.09+0.91*energy);
-                case 5:return Mix(dark,TrackColor(Timeline,drift,blends[slot]),0.12+0.88*volume);
+                case 5:return Mix(dark,Track(drift),0.12+0.88*volume);
+                case 6:return Mix(dark,selected,0.12+0.88*beat);
+                case 7:return Mix(dark,Timeline[(int)beatHue%Timeline.Count],0.3+0.7*beat);
                 default:return Color.FromRgb((byte)(10+245*bass),(byte)(3+252*mid),(byte)(16+239*high));
             }
         }
@@ -341,7 +359,7 @@ namespace Luma
                 if(audio.Error!=null)
                 {
                     Log(audio.Error);SetMode(0);
-                    Note(mic ? "Проверь доступ к микрофону в Windows. Подробности в диагностике." : "Ошибка аудио. Выбери другой выход или открой диагностику.");
+                    Note(mic ? Language.Get("Проверь доступ к микрофону в Windows. Подробности в диагностике.") : Language.Get("Ошибка аудио. Выбери другой выход или открой диагностику."));
                 }
                 else
                 {
@@ -355,13 +373,18 @@ namespace Luma
                         Label("Privacy").ToolTip=session.Title;
                     }
                     AnalyzeSound(peak);
-                    Label("AudioStatus").Text=session!=null && !session.Playing ? "Ожидание Spotify" : !audio.Ready ? "Запуск…" : (mic ? "Микрофон" : "Windows")+(volume<0.01 ? "   ·   тишина" : "   ·   "+(int)Math.Round(100*volume)+" %");
+                    Label("AudioStatus").Text=session!=null && !session.Playing ? Language.Get("Ожидание Spotify") : !audio.Ready ? Language.Get("Запуск…") : (mic ? Language.Get("Микрофон") : "Windows")+(volume<0.01 ? Language.Get("   ·   тишина") : "   ·   "+(int)Math.Round(100*volume)+" %");
                 }
             }
-            double t=cycle.Elapsed.TotalSeconds/Duration%1;
-            if(mode==Custom) Ui<Border>("Position").Margin=new Thickness(t*379,0,0,0);
-            if(mode>0 && page==0) Ui<Border>("Needle").Margin=new Thickness(t*379,2,0,2);
-            return Frame(mode,t);
+            if(mode==DisplayMode)Grab();
+            double t=(cycle.Elapsed.TotalSeconds/Duration+(mode==Custom?offset:0))%1;
+            if(mode==Custom) Ui<Border>("Position").Margin=new Thickness(t*549,0,0,0);
+            if(mode>0 && page==0) Ui<Border>("Needle").Margin=new Thickness(t*549,2,0,2);
+            var color=Frame(mode,t);
+            Label("Readout").Text="#"+Code(color)+"    /    "+(int)Level.Value+"%"+(mode==Music ? "    /    "+(bpm>0?bpm.ToString():"···")+" BPM":"");
+            Ui<Ellipse>("LiveColor").Fill=new SolidColorBrush(color);
+            Label("Channel").Text=(mode+1).ToString("00")+"  /  "+(online ? "BLUETOOTH LE" : "PREVIEW");
+            return color;
         }
         void TestStudio()
         {
@@ -375,11 +398,12 @@ namespace Luma
                     Assert(Math.Abs(s.Rms-0.354)<0.025);
                     Assert((freq==94 ? s.Bass : freq==900 ? s.Mid:s.High)>0.32);
                     AnalyzeSound(s);
-                    for(sound=0;sound<6;sound++) MusicColor();
+                    for(sound=0;sound<8;sound++) MusicColor();
                 }
             }
             sound=0;
             for(int i=0;i<=Custom;i++) Assert(Frame(i,0)==Frame(i,1));
+            TestFour();
             Tab(1);SetMode(Custom);
             var first=Timeline[0];MoveFrame(1);Assert(Timeline[1]==first);MoveFrame(-1);
             Assert(TrackColor(Timeline,0.1,2)==first);
@@ -388,9 +412,9 @@ namespace Luma
             Tab(2);SetMode(Music);
             var demo=new Signal{Bass=0.12,Mid=0.08,High=0.02,Rms=0.15};
             for(int i=0;i<24;i++)demo.Bands[i]=0.004+0.09*Math.Pow(Math.Sin(0.44*i+0.6),2);
-            AnalyzeSound(demo);Preview(MusicColor());
-            Label("AudioStatus").Text="Тестовый сигнал";Snapshot("Studio-audio.png");
-            Ring(false); Tab(0);SetMode(12); RenderFrame();
+            AnalyzeSound(demo); bpm=120; Preview(RenderFrame());
+            Label("AudioStatus").Text=Language.Get("Тестовый сигнал");Snapshot("Studio-audio.png");
+            Ring(false); Tab(0);SetMode(12); Preview(RenderFrame());
         }
     }
 }

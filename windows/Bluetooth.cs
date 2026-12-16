@@ -67,7 +67,7 @@ namespace Luma
             if (await Task.WhenAny(done.Task, Task.Delay(11000)) != done.Task)
             {
                 try { operation.Cancel(); } catch { }
-                throw new TimeoutException("Нет ответа. Отключи Bluetooth на телефоне и повтори поиск.");
+                throw new TimeoutException(Language.Get("Нет ответа. Отключи Bluetooth на телефоне и повтори поиск."));
             }
             return await done.Task;
         }
@@ -76,10 +76,10 @@ namespace Luma
         {
             var adapter = await Finish(BluetoothAdapter.GetDefaultAsync());
             if (adapter == null || !adapter.IsCentralRoleSupported)
-                throw new Exception("Windows не нашла адаптер с поддержкой Bluetooth LE.");
+                throw new Exception(Language.Get("Windows не нашла адаптер с поддержкой Bluetooth LE."));
             var radio = await Finish(adapter.GetRadioAsync());
             if (radio != null && radio.State == RadioState.Off)
-                throw new Exception("Включи Bluetooth в настройках Windows и повтори поиск.");
+                throw new Exception(Language.Get("Включи Bluetooth в настройках Windows и повтори поиск."));
 
             var results = new Dictionary<ulong, Strip>();
             var watcher = new BluetoothLEAdvertisementWatcher();
@@ -102,7 +102,7 @@ namespace Luma
             {
                 watcher.Start();
                 if (await Task.WhenAny(stopped.Task, Task.Delay(milliseconds)) == stopped.Task)
-                    throw new Exception("Windows остановила поиск Bluetooth LE (" + stopped.Task.Result + ").");
+                    throw new Exception(Language.Get("Windows остановила поиск Bluetooth LE (") + stopped.Task.Result + ").");
                 lock (results) return results.Values.OrderByDescending(x => x.Signal).ToArray();
             }
             finally
@@ -131,7 +131,7 @@ namespace Luma
                 }
             }
             if (disposed) { if (device != null) device.Dispose(); throw new OperationCanceledException(); }
-            if (device == null) throw new Exception("Контроллер недоступен. Повтори поиск рядом с лентой.");
+            if (device == null) throw new Exception(Language.Get("Контроллер недоступен. Повтори поиск рядом с лентой."));
             var list = await Finish(device.GetGattServicesAsync(BluetoothCacheMode.Uncached));
             if (list.Status == GattCommunicationStatus.Unreachable)
             {
@@ -140,7 +140,7 @@ namespace Luma
                 list = await Finish(device.GetGattServicesAsync(BluetoothCacheMode.Uncached));
             }
             if (list.Status != GattCommunicationStatus.Success)
-                throw new Exception("Лента недоступна (" + list.Status + "). Отключи Bluetooth на телефоне.");
+                throw new Exception(Language.Get("Лента недоступна (") + list.Status + Language.Get("). Отключи Bluetooth на телефоне."));
             try
             {
                 foreach (var pair in new[] { new[] {"FFF0", "FFF3"}, new[] {"FFE5", "FFE9"} })
@@ -169,7 +169,7 @@ namespace Luma
                         }
                     }
                 }
-                throw new Exception("Нет подходящего канала BLEDOM. Сервисы: " +
+                throw new Exception(Language.Get("Нет подходящего канала BLEDOM. Сервисы: ") +
                     string.Join(", ", list.Services.Select(s => s.Uuid.ToString().Substring(4,4))));
             }
             finally
@@ -192,13 +192,13 @@ namespace Luma
 
         public async Task Write(byte[] frame)
         {
-            if (disposed || channel == null) throw new InvalidOperationException("Нет подключения.");
+            if (disposed || channel == null) throw new InvalidOperationException(Language.Get("Нет подключения."));
             using (var writer = new DataWriter())
             {
                 writer.WriteBytes(frame);
                 var status = await Finish(channel.WriteValueAsync(writer.DetachBuffer(), option));
                 if (status != GattCommunicationStatus.Success)
-                    throw new Exception("Ошибка отправки (" + status + "). Повтори поиск.");
+                    throw new Exception(Language.Get("Ошибка отправки (") + status + Language.Get("). Повтори поиск."));
             }
         }
         public void Dispose()

@@ -10,6 +10,8 @@ namespace Luma
     {
         public readonly double[] Bands = new double[24];
         public double Bass, Mid, High, Rms;
+        public bool Hit;
+        public int Bpm, BeatIndex;
         public readonly long Time = Stopwatch.GetTimestamp();
     }
 
@@ -20,11 +22,12 @@ namespace Luma
         readonly double[] data=new double[N], re=new double[N], im=new double[N], window=new double[N];
         readonly int[] bin=new int[N/2];
         readonly int rate;
+        readonly Pulse pulse;
         int count;
         public Signal Last;
         public Analyzer(int sampleRate)
         {
-            rate=sampleRate;
+            rate=sampleRate; pulse=new Pulse(rate);
             for(int i=0;i<N;i++) window[i]=0.5-0.5*Math.Cos(2*Math.PI*i/(N-1));
             for(int i=1;i<N/2;i++)
             {
@@ -79,6 +82,7 @@ namespace Luma
             }
             s.Bass=Math.Sqrt(s.Bass); s.Mid=Math.Sqrt(s.Mid); s.High=Math.Sqrt(s.High);
             for(int i=0;i<s.Bands.Length;i++) s.Bands[i]=Math.Sqrt(s.Bands[i]);
+            pulse.Read(s);
             Last=s;
         }
     }
@@ -181,6 +185,7 @@ namespace Luma
             {
                 if(peak!=null)
                 {
+                    next.Hit|=peak.Hit;
                     next.Bass=Math.Max(peak.Bass,next.Bass);
                     next.Mid=Math.Max(peak.Mid,next.Mid);
                     next.High=Math.Max(peak.High,next.High);
@@ -221,7 +226,7 @@ namespace Luma
                 if(tag==65534 && Marshal.ReadInt16(fmt,16)>=22) tag=Marshal.ReadInt32(fmt,24);
                 if(!((tag==3 && bits==32) || (tag==1 && (bits==16 || bits==24 || bits==32))) ||
                     channels<1 || channels>64 || stride!=channels*(bits/8) || rate<8000 || rate>384000)
-                    throw new NotSupportedException("Выбери устройство с форматом PCM или Float 32.");
+                    throw new NotSupportedException(Language.Get("Выбери устройство с форматом PCM или Float 32."));
                 client.Initialize(0,mic ? 0 : 0x20000,1000000,0,fmt,IntPtr.Zero);
                 iid=typeof(ICapture).GUID;
                 client.GetService(ref iid,out instance); input=(ICapture)instance;
