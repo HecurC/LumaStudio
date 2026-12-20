@@ -1,0 +1,64 @@
+name: Controller compatibility / Совместимость
+description: Share a physical strip test, including failures / Результат проверки реальной ленты
+title: "[Compatibility] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        English or Russian is fine. This report will be public. Omit PINs, QR codes, device and network addresses, personal paths and unedited logs.
+        Можно по-русски. Отчёт публичный. Убери PIN, QR-коды, адреса устройств и сети, личные пути и полные журналы.
+  - type: dropdown
+    id: client
+    attributes:
+      label: Client / Клиент
+      options:
+        - Windows
+        - Android
+        - iOS
+        - Wi-Fi remote / Пульт в браузере
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Luma version and OS / Версия Luma и ОС
+      placeholder: Luma Studio 4.0.0, Windows 11 25H2
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Controller name / Название контроллера
+      description: Omit unique identifiers / Без уникальных идентификаторов
+      placeholder: ELK-BLEDOM
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: Result / Результат
+      options:
+        - Works / Работает
+        - Partially works / Работает частично
+        - Not found / Не найдена
+        - Found but cannot connect / Найдена, не подключается
+        - Connected but no response / Подключена, не реагирует
+    validations:
+      required: true
+  - type: input
+    id: profile
+    attributes:
+      label: Windows GATT profile / Канал в диагностике Windows
+      placeholder: FFF0/FFF3 WriteWithoutResponse
+  - type: textarea
+    id: observations
+    attributes:
+      label: Physical observations / Что произошло с лентой
+      description: Note what you tested or where it stopped / Что проверил или на каком шаге возникла проблема
+      placeholder: |
+        Power / Питание
+        Red, green, blue / Красный, зелёный, синий
+        Brightness / Яркость
+        Reconnect / Повторное подключение
+    validations:
+      required: true

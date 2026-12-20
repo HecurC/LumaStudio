@@ -1,0 +1,47 @@
+name: Bug report / Ошибка
+description: Describe a reproducible problem / Как воспроизвести ошибку
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        English or Russian is fine. This report will be public. Omit PINs, QR codes, device and network addresses, personal paths and unedited logs.
+        Можно по-русски. Отчёт публичный. Убери PIN, QR-коды, адреса устройств и сети, личные пути и полные журналы.
+  - type: dropdown
+    id: client
+    attributes:
+      label: Client / Клиент
+      options:
+        - Windows
+        - Android
+        - iOS
+        - Wi-Fi remote / Пульт в браузере
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Luma version and OS / Версия Luma и ОС
+      placeholder: Luma Studio 4.0.0, Windows 11 25H2
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce / Шаги для повторения
+      description: Include the mode, input source and whether a strip was connected / Укажи режим, источник и была ли подключена лента
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior / Ожидаемый результат
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior / Что произошло
+      description: Include a redacted error message if available / Приведи текст ошибки без личных данных
+    validations:
+      required: true

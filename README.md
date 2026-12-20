@@ -1,66 +1,46 @@
-# Luma Studio 4.0
+# Luma Studio
 
-Bluetooth LE пульт для ELK-BLEDOM, Windows 11 x64. Вся лента получает один цвет. Программа не меняет цвет при подключении и не читает состояние светодиодов с контроллера.
+[Русская инструкция](README.ru.md) · [Windows 4.0.0](https://github.com/HecurC/LumaStudio/releases/tag/studio-4.2) · [Controller compatibility](docs/ble.md) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
 
-[Скачать LumaStudio4.exe](https://github.com/HecurC/LumaStudio/releases/latest/download/LumaStudio4.exe) · [Все релизы и контрольные суммы](https://github.com/HecurC/LumaStudio/releases) · [Версия 3.0](https://github.com/HecurC/LumaStudio/releases/tag/studio-3.1)
+Turn music, screen colors or a custom timeline into light on an ELK-BLEDOM Bluetooth LE strip. Luma runs on Windows 11 x64. You can preview effects and edit scenes before connecting any hardware.
 
-![Luma Studio 4.0, режим 2021](https://github.com/HecurC/LumaStudio/releases/latest/download/Luma-test.png)
+**One strip, one color at a time.** Luma sends RGB, brightness and power commands to the controller. The preview shows what Luma requested. The strip does not report its actual color.
 
-## Первый запуск
+![Luma Studio 4.0 in English with the 2021 effect selected](https://github.com/HecurC/LumaStudio/releases/download/studio-4.2/Studio-en.png)
 
-1. Закрой предыдущую Luma и отключи телефон от ленты. Включи Bluetooth на ПК.
-2. Запусти LumaStudio4.exe и нажми «Найти ленту». Выбери свою, если лент несколько. Установка и ручное сопряжение в настройках Windows не нужны.
-3. Выбери яркость и нажми «Вкл». Для постоянного цвета нажми на круг или введи HEX. Правый клик по ячейке сохраняет оттенок.
-4. Для переключения интерфейса нажми EN или RU и подтверди перезапуск. Текущая анимация прервётся.
+## Try it
 
-## Эффекты и таймлайн
+1. [Download LumaStudio4.exe](https://github.com/HecurC/LumaStudio/releases/download/studio-4.2/LumaStudio4.exe) or [build from source](CONTRIBUTING.md#build-and-test). The portable executable is unsigned. Compare its SHA-256 with [SHA256SUMS](https://github.com/HecurC/LumaStudio/releases/download/studio-4.2/SHA256SUMS) to check the download. A matching checksum does not verify publisher identity.
+2. Run the app. To switch languages, select **EN** or **RU** and confirm the restart. Try **2021** in **Effects** or edit a scene in **Timeline**.
+3. To control a strip, disconnect other apps and phones from it, enable Bluetooth on the PC and select **Find strip** (Найти ленту). Choose your device if several appear. No manual pairing in Windows Settings is needed.
+4. Set a low brightness and press **On** (Вкл). Pick a color or enter a six-digit HEX value. Right-click a palette slot to save the color.
 
-В разделе эффектов 30 режимов, включая статический цвет, 2020, 2021, Vice City, Silent Hill, Tokyo Night, Хрущёвку, PS3, Hyperpop, Liminal Space, Aquarium и Грозу. Северное сияние называется «Аврора». Контроллер получает не более 10 команд в секунду.
+**Testing a controller?** [Share your result](https://github.com/HecurC/LumaStudio/issues/new?template=compatibility.yml), including failed connections or swapped colors. The [BLE guide](docs/ble.md) explains which names and profiles the three clients look for and how to check them.
 
-В «Таймлайне» выбери одну из трёх сцен. Щёлкни по кадру, выбери оттенок слева и нажми «Заменить» или «+ Цвет». В сцене от двух до десяти кадров. Стрелки меняют порядок. Нижний ползунок задаёт длину цикла от 4 до 60 секунд. Ползунок рядом с номером кадра меняет его долю в цикле, перераспределяя время между остальными кадрами. Слева видно длительность в секундах. Перетаскивание по полосе запускает сцену с указанного места. Доступны плавная, линейная и ступенчатая интерполяция.
+## Choose a light source
 
-## Звук и Spotify
+| Source | What drives the strip | Try this |
+| --- | --- | --- |
+| Effects | 30 modes including static color, Aurora, 2021 and Hyperpop | Change the loop length while the effect plays. |
+| [Timeline](https://github.com/HecurC/LumaStudio/releases/download/studio-4.2/Studio-custom.png) | Three saved scenes, each with 2–10 colors and a 4–60 second loop | Give one frame more time, then switch from smooth fades to steps. |
+| [Audio](https://github.com/HecurC/LumaStudio/releases/download/studio-4.2/Studio-audio.png) | Eight mappings of system output or microphone audio | Select a device, start **Sync** and try the beat mode. Tempo estimates take several beats to settle. |
+| [Ambilight](https://github.com/HecurC/LumaStudio/releases/download/studio-4.2/Studio-screen.png) | A weighted average from a 64 × 36 sample of the selected monitor | Choose edges or center, then minimize Luma to the tray. Protected video can appear black. |
 
-Нажми «Звук», выбери источник и при необходимости конкретное устройство. Нажми «Синхронизировать». Стоп или выход со вкладки прекращают захват. Свернуть окно можно. Звук обрабатывается в оперативной памяти ПК.
+Spotify Desktop provides the track title and playback state through Windows media sessions. Beat detection uses audio from **all apps on the selected device**. A separate output can isolate Spotify. Direct ASIO playback may bypass the Windows mixer.
 
-- «Бит» меняет яркость выбранного цвета на атаках. «По долям» переключает оттенки из выбранной сцены. Для этих режимов сначала укажи сцену или оттенок.
-- Алгоритм сравнивает энергию в 24 частотных полосах соседних окон FFT и оценивает темп по интервалам между атаками. Первые несколько ударов нужны для накопления истории. У нерегулярных ритмов возможны пропуски и удвоение или деление темпа.
-- Spotify Desktop передаёт состояние воспроизведения и название через Windows Media Control. В «Неоне» трек задаёт начальный оттенок. Смена трека сбрасывает фазу. На паузе свет приглушается. Анализируется весь выбранный аудиовыход. Для изоляции Spotify пригодится отдельный выход Voicemeeter. Прямой ASIO может обходить системный микшер.
+Screen and audio analysis run in memory on the PC. Leaving the corresponding tab stops capture. Closing the window exits the app. The default minimize action keeps it running in the tray. Automatic update checks are opt-in. Settings and downloaded updates live in `%LOCALAPPDATA%\LumaBledom`.
 
-## Ambilight
+## Control it from a phone
 
-Выбери монитор и зону, затем нажми «Запустить Ambilight». При нескольких мониторах кнопка с названием переключает их по кругу. Окно лучше свернуть в трей. Высокое сглаживание замедляет реакцию, насыщенность выше 100% усиливает оттенки. Для анализа используется сетка 64 × 36, на диск кадры не записываются. Защищённое видео и некоторые полноэкранные игры могут давать чёрный кадр. Остановка, отключение питания в приложении и выход со вкладки прекращают захват.
+**With the PC running** · Keep the PC connected to the strip. Select **Wi-Fi**, choose the private address of your home adapter and scan the QR code or enter the displayed address and PIN. The browser controls power, brightness, color and effects. It receives no microphone audio or screen frames. The remote is off by default and uses unencrypted HTTP. Use only a trusted network, keep the QR code and PIN private and stop the remote when finished.
 
-## Wi-Fi-пульт с телефона
+**Without a PC** · Disconnect the PC before using either standalone Bluetooth remote. These earlier mobile builds support power, brightness, hue, 2021, rainbow and breathing.
 
-1. Подключи ПК и телефон к одной доверенной домашней сети. Оставь Bluetooth-соединение с лентой на компьютере.
-2. Нажми Wi-Fi и выбери частный адрес домашнего сетевого адаптера. Если Windows спрашивает о доступе, для этой функции подходит только частная домашняя сеть.
-3. Отсканируй QR-код или открой показанный адрес и введи PIN. Пульт доступен до нажатия «Отключить пульт» либо закрытия приложения. После повторного запуска адрес порта и PIN меняются.
+- [Android 12+ APK](https://github.com/HecurC/LumaStudio/releases/download/mobile-2/Luma-test.apk) uses a disposable test signing key. A rebuilt APK may require uninstalling the previous build.
+- [iOS 15+ IPA](https://github.com/HecurC/LumaStudio/releases/download/mobile-2/Luma-unsigned.ipa) is unsigned and requires personal signing.
 
-Пульт по умолчанию выключен. На телефоне доступны питание, яркость, цвет и эффекты. Команды проходят по локальному HTTP без шифрования. Не включай пульт в публичной сети и не публикуй PIN. Пульт не получает изображение экрана или звук. Изоляция клиентов на роутере и ограничения брандмауэра могут мешать подключению.
+## Development
 
-## Трей, переподключение и обновления
+Run `node --test tests/remote.test.mjs` with Node.js 24 on any platform. The tests exercise the shipped remote script with simulated requests and no external packages. For the Windows build, hardware-free self-tests, mobile toolchains and release behavior, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-- Кнопка сворачивания скрывает окно в трей. Левый клик по значку возвращает окно. В контекстном меню есть питание и выход. Крестик полностью закрывает приложение.
-- После потери соединения или перезапуска Luma ищет только последнюю ленту по адресу. Пауза между попытками растёт до минуты. «Отключиться» или «Отменить» удаляет адрес из памяти. Захват звука и экрана сам не возобновляется.
-- В настройках можно отключить трей и переподключение. Проверка и загрузка обновлений по умолчанию выключены. При включении Luma проверяет GitHub при запуске и затем раз в сутки. Для проверки вручную нажми «Проверить обновления». Перед предложением запуска проверяются SHA-256 и версия сборки. Файлы EXE не имеют цифровой подписи. Контрольная сумма из того же релиза не заменяет подпись издателя. Чтобы применить обновление, нажми «Запустить обновление». Старая копия остаётся доступной.
-- Каталог настроек и скачанных версий расположен в %LOCALAPPDATA%\LumaBledom. Цвета и яркость общие с 3.0. Сцены при первом запуске импортируются из studio-v2.txt в отдельный studio-v4.txt.
-
-## Сборка
-
-В каталоге windows выполни в PowerShell `.\build.ps1`. Используются штатные .NET Framework, WPF, WinRT и Windows PowerShell. Загрузка пакетов приложению не требуется. Запуск тестов в каталоге с правом записи
-
-```powershell
-$p = Start-Process .\LumaStudio4.exe -ArgumentList '--self-test' -WindowStyle Hidden -PassThru -Wait
-$p.ExitCode
-```
-
-Команда с аргументами `--self-test --en` проверяет английскую локализацию. Тесты используют синтетические сигналы, тестовое изображение, имитацию BLE и временный сервер только на 127.0.0.1. Они не требуют доступа к ленте, микрофону или реальному рабочему столу. В каталоге создаются снимки интерфейса и журнал.
-
-## Мобильные версии
-
-Нативные пульты [Android 12+](https://github.com/HecurC/LumaStudio/releases/download/mobile-2/Luma-test.apk) и [iOS 15+](https://github.com/HecurC/LumaStudio/releases/download/mobile-2/Luma-unsigned.ipa) работают без ПК. Это отдельные клиенты предыдущего релиза с питанием, цветом, яркостью, «2021», радугой и дыханием. Для переключения на нативный пульт отключись от ленты на ПК. Новые эффекты 4.0 на телефоне доступны через Wi-Fi-пульт запущенного приложения Windows.
-
-APK подписан тестовым ключом, который меняется при пересборке. IPA требует персональной подписи Apple. Сборка из корня проекта через bash android/build.sh с JDK 17 и Android SDK или bash ios/build.sh на macOS с Xcode.
-
-[Протокол контроллера](https://github.com/user154lt/ELK-BLEDOM-Command-Util) · [WASAPI](https://learn.microsoft.com/windows/win32/coreaudio/loopback-recording) · [Windows Media Control](https://learn.microsoft.com/uwp/api/windows.media.control.globalsystemmediatransportcontrolssessionmanager)
+[Report a bug](https://github.com/HecurC/LumaStudio/issues/new?template=bug.yml) · [Browse releases](https://github.com/HecurC/LumaStudio/releases) · [Run history](https://github.com/HecurC/LumaStudio/actions) · [BLE protocol reference](https://github.com/user154lt/ELK-BLEDOM-Command-Util)
